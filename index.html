@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DockFin - Docker FinOps Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <style>
+        :root {
+            /* Status colors */
+            --color-danger: #E24B4A;
+            --color-warning: #EF9F27;
+            --color-success: #1D9E75;
+            --color-info: #378ADD;
+            --color-purple: #7F77DD;
+
+            /* Grade badge backgrounds */
+            --badge-red-bg: #FCEBEB;
+            --badge-red-fg: #A32D2D;
+            --badge-amber-bg: #FAEEDA;
+            --badge-amber-fg: #854F0B;
+            --badge-green-bg: #EAF3DE;
+            --badge-green-fg: #3B6D11;
+            --badge-blue-bg: #E6F1FB;
+            --badge-blue-fg: #0C447C;
+            --badge-purple-bg: #EEEDFE;
+            --badge-purple-fg: #3C3489;
+
+            /* Bar colors for utilization */
+            --bar-good: #3B6D11;
+            --bar-ok: #BA7517;
+            --bar-waste: #E24B4A;
+
+            /* UI colors */
+            --bg-primary: #0F1419;
+            --bg-secondary: #1A1F26;
+            --bg-tertiary: #252B35;
+            --text-primary: #E8EAED;
+            --text-secondary: #9AA0A6;
+            --border-color: #2D333A;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-secondary);
+            padding: 1.5rem 2rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .logo {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--color-info);
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .header-tags {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            padding: 0.25rem 0.75rem;
+            background: var(--bg-tertiary);
+            border-radius: 0.25rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        /* Main Container */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        /* Navigation Tabs */
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .tab {
+            padding: 0.75rem 1.5rem;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.2s;
+        }
+
+        .tab:hover {
+            color: var(--text-primary);
+        }
+
+        .tab.active {
+            color: var(--color-info);
+            border-bottom-color: var(--color-info);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* KPI Cards */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .kpi-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+
+        .kpi-label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .kpi-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .kpi-value.success { color: var(--color-success); }
+        .kpi-value.danger { color: var(--color-danger); }
+        .kpi-value.warning { color: var(--color-warning); }
+        .kpi-value.info { color: var(--color-info); }
+
+        .kpi-subtitle {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        /* Panel */
+        .panel {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .panel-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+        }
+
+        /* Before/After Optimization */
+        .before-after {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .optimization-column h3 {
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+        }
+
+        .optimization-total {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .optimization-total.before { color: var(--color-danger); }
+        .optimization-total.after { color: var(--color-success); }
+
+        .savings-box {
+            background: var(--badge-green-bg);
+            color: var(--badge-green-fg);
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .savings-amount {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Table */
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: var(--bg-tertiary);
+            padding: 0.75rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        th:hover {
+            background: #2D333A;
+        }
+
+        td {
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        tr:hover {
+            background: var(--bg-tertiary);
+        }
+
+        /* Badges */
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 0.25rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .badge-A { background: var(--badge-green-bg); color: var(--badge-green-fg); }
+        .badge-B { background: var(--badge-green-bg); color: var(--badge-green-fg); }
+        .badge-C { background: var(--badge-amber-bg); color: var(--badge-amber-fg); }
+        .badge-D { background: var(--badge-red-bg); color: var(--badge-red-fg); }
+        .badge-F { background: var(--badge-red-bg); color: var(--badge-red-fg); }
+
+        .badge-stop { background: var(--badge-red-bg); color: var(--badge-red-fg); }
+        .badge-rightsize_now { background: var(--badge-red-bg); color: var(--badge-red-fg); }
+        .badge-reduce { background: var(--badge-amber-bg); color: var(--badge-amber-fg); }
+        .badge-monitor { background: var(--badge-blue-bg); color: var(--badge-blue-fg); }
+        .badge-maintain { background: var(--badge-green-bg); color: var(--badge-green-fg); }
+
+        .badge-success { background: var(--badge-green-bg); color: var(--badge-green-fg); }
+        .badge-danger { background: var(--badge-red-bg); color: var(--badge-red-fg); }
+
+        .badge-CRITICAL { background: var(--badge-red-bg); color: var(--badge-red-fg); }
+        .badge-HIGH { background: var(--badge-amber-bg); color: var(--badge-amber-fg); }
+        .badge-MEDIUM { background: var(--badge-blue-bg); color: var(--badge-blue-fg); }
+        .badge-LOW { background: var(--badge-green-bg); color: var(--badge-green-fg); }
+
+        /* Utilization Bar */
+        .util-bar {
+            width: 100%;
+            height: 6px;
+            background: var(--bg-tertiary);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 0.25rem;
+        }
+
+        .util-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.3s;
+        }
+
+        .util-fill.good { background: var(--bar-good); }
+        .util-fill.ok { background: var(--bar-ok); }
+        .util-fill.waste { background: var(--bar-waste); }
+
+        /* Charts */
+        .charts-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .chart-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+
+        .chart-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+        }
+
+        /* Filter Controls */
+        .controls {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        select, input[type="checkbox"] {
+            padding: 0.5rem 1rem;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 0.25rem;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.95rem;
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+        }
+
+        /* Formula Box */
+        .formula-box {
+            background: var(--bg-tertiary);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+            border-left: 3px solid var(--color-info);
+        }
+
+        .formula-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--color-info);
+        }
+
+        .formula-code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .before-after, .charts-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            .kpi-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="header-content">
+            <div class="logo">DockFin</div>
+            <div class="subtitle">Docker FinOps Platform · ap-south-1 · Fargate Pricing</div>
+            <div class="header-tags">
+                <span class="tag">8 services</span>
+                <span class="tag">Fargate pricing</span>
+                <span class="tag">FinOps L2</span>
+                <span class="tag">Live · 30s refresh simulation</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Navigation Tabs -->
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('overview')">Overview</button>
+            <button class="tab" onclick="switchTab('fleet')">Fleet</button>
+            <button class="tab" onclick="switchTab('optimization')">Optimization</button>
+            <button class="tab" onclick="switchTab('security')">Security</button>
+            <button class="tab" onclick="switchTab('benchmarks')">Benchmarks</button>
+            <button class="tab" onclick="switchTab('formulas')">Formulas</button>
+        </div>
+
+        <!-- Overview Tab -->
+        <div id="overview" class="tab-content active">
+            <!-- Hero KPI Row -->
+            <div class="kpi-row">
+                <div class="kpi-card">
+                    <div class="kpi-label">Cost Efficiency Ratio</div>
+                    <div class="kpi-value danger" id="fleet-cer">43.2%</div>
+                    <div class="kpi-subtitle">Target: >65%</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Fleet Waste %</div>
+                    <div class="kpi-value danger" id="fleet-waste">56.8%</div>
+                    <div class="kpi-subtitle" id="waste-amount">₹7,14,240 wasted</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Cost per Request</div>
+                    <div class="kpi-value success" id="cost-per-req">₹0.0178</div>
+                    <div class="kpi-subtitle">Target: <₹0.01</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Cost per MAU</div>
+                    <div class="kpi-value success" id="cost-per-mau">₹18.42</div>
+                    <div class="kpi-subtitle">Target: <₹20</div>
+                </div>
+            </div>
+
+            <!-- Financial KPI Row -->
+            <div class="kpi-row">
+                <div class="kpi-card">
+                    <div class="kpi-label">Total Monthly Spend</div>
+                    <div class="kpi-value info" id="total-spend">₹14,82,000</div>
+                    <div class="kpi-subtitle">+8.3% vs last month</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Savings Identified</div>
+                    <div class="kpi-value success" id="savings-identified">₹3,26,000</div>
+                    <div class="kpi-subtitle">22% of spend</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Reserved Coverage</div>
+                    <div class="kpi-value success">61%</div>
+                    <div class="kpi-subtitle">$3,210 saved vs on-demand</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Tag Coverage</div>
+                    <div class="kpi-value warning">62%</div>
+                    <div class="kpi-subtitle">3 untagged containers</div>
+                </div>
+            </div>
+
+            <!-- Before vs After Optimization -->
+            <div class="panel">
+                <h2 class="panel-title">Before vs After Optimization</h2>
+                <div class="before-after">
+                    <div class="optimization-column">
+                        <h3>Current State</h3>
+                        <div class="optimization-total before" id="before-total">₹14,82,000</div>
+                        <div class="kpi-subtitle">per month</div>
+                        <div id="before-breakdown"></div>
+                    </div>
+                    <div class="optimization-column">
+                        <h3>Optimized State</h3>
+                        <div class="optimization-total after" id="after-total">₹11,56,000</div>
+                        <div class="kpi-subtitle">per month</div>
+                        <div id="after-breakdown"></div>
+                    </div>
+                </div>
+                <div class="savings-box">
+                    <div class="savings-amount">₹3,26,000/mo saved</div>
+                    <div>Annual savings: ₹39,12,000/yr (22% reduction)</div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="charts-row">
+                <div class="chart-container">
+                    <div class="chart-title">Cost Efficiency by Container</div>
+                    <canvas id="cerChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">Waste Ranked (Highest First)</div>
+                    <canvas id="wasteChart"></canvas>
+                </div>
+            </div>
+
+            <!-- CER Trend Chart -->
+            <div class="chart-container" style="margin-bottom: 2rem;">
+                <div class="chart-title">12-Month Efficiency Trend</div>
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Fleet Tab -->
+        <div id="fleet" class="tab-content">
+            <div class="panel">
+                <h2 class="panel-title">Container Fleet</h2>
+                <div class="controls">
+                    <label>
+                        <span>Filter by environment:</span>
+                        <select id="env-filter" onchange="filterContainers()">
+                            <option value="all">All</option>
+                            <option value="prod">Production</option>
+                            <option value="staging">Staging</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="table-container">
+                    <table id="fleet-table">
+                        <thead>
+                            <tr>
+                                <th onclick="sortTable('name')">Name</th>
+                                <th onclick="sortTable('cpu')">CPU (vCPU)</th>
+                                <th onclick="sortTable('cpuUtil')">CPU Util%</th>
+                                <th onclick="sortTable('ram')">RAM (GB)</th>
+                                <th onclick="sortTable('ramUtil')">RAM Util%</th>
+                                <th onclick="sortTable('replicas')">Replicas</th>
+                                <th onclick="sortTable('cer')">CER</th>
+                                <th onclick="sortTable('waste')">Waste%</th>
+                                <th onclick="sortTable('allocated')">Allocated ₹</th>
+                                <th onclick="sortTable('grade')">Grade</th>
+                                <th onclick="sortTable('action')">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fleet-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Cost Breakdown Charts -->
+            <div class="charts-row">
+                <div class="chart-container">
+                    <div class="chart-title">Cost per Service (by Environment)</div>
+                    <canvas id="costPerServiceChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">Cost per Request Breakdown</div>
+                    <canvas id="costPerReqChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Optimization Tab -->
+        <div id="optimization" class="tab-content">
+            <div class="panel">
+                <h2 class="panel-title">Rightsizing Recommendations</h2>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Container</th>
+                                <th>Current CPU</th>
+                                <th>New CPU</th>
+                                <th>Current RAM</th>
+                                <th>New RAM</th>
+                                <th>Current ₹</th>
+                                <th>New ₹</th>
+                                <th>Savings ₹</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="optimization-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Waterfall Chart -->
+            <div class="chart-container">
+                <div class="chart-title">Optimization Waterfall</div>
+                <canvas id="waterfallChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Security Tab -->
+        <div id="security" class="tab-content">
+            <div class="panel">
+                <h2 class="panel-title">Port Security Risks</h2>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Container</th>
+                                <th>Port</th>
+                                <th>Protocol</th>
+                                <th>Risk Level</th>
+                                <th>Risk Cost ₹/mo</th>
+                                <th>Fix Cost ₹/mo</th>
+                                <th>Recommendation</th>
+                            </tr>
+                        </thead>
+                        <tbody id="security-tbody">
+                        </tbody>
+                    </table>
+                </div>
+                <div class="savings-box" style="margin-top: 1.5rem;">
+                    <div class="savings-amount">Total Risk Premium: ₹58,800/mo</div>
+                    <div>Fix cost: ₹3,780 | ROI: 7.6×</div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2 class="panel-title">Tag Coverage & Cost Allocation</h2>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Container</th>
+                                <th>Tag Coverage</th>
+                                <th>Environment</th>
+                                <th>Team</th>
+                                <th>Allocated ₹</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tag-coverage-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Benchmarks Tab -->
+        <div id="benchmarks" class="tab-content">
+            <div class="panel">
+                <h2 class="panel-title">Industry Benchmark Scorecard</h2>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>KPI</th>
+                                <th>Your Value</th>
+                                <th>Formula</th>
+                                <th>Target</th>
+                                <th>Source</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="benchmark-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Formulas Tab -->
+        <div id="formulas" class="tab-content">
+            <div class="panel">
+                <h2 class="panel-title">Formula Reference</h2>
+
+                <h3 style="margin-top: 1.5rem; margin-bottom: 1rem;">Cost Formulas</h3>
+                <div class="formula-box">
+                    <div class="formula-title">Monthly Cost</div>
+                    <div class="formula-code">
+                        hourly = (cpu_cores × $0.04656) + (ram_gb × $0.005110)<br>
+                        monthly = hourly × replicas × 730
+                    </div>
+                </div>
+                <div class="formula-box">
+                    <div class="formula-title">INR Conversion</div>
+                    <div class="formula-code">INR = USD × 84</div>
+                </div>
+
+                <h3 style="margin-top: 1.5rem; margin-bottom: 1rem;">Efficiency Formulas</h3>
+                <div class="formula-box">
+                    <div class="formula-title">Cost Efficiency Ratio (CER)</div>
+                    <div class="formula-code">
+                        CER = (cpu_util% / 100 × 0.60 + ram_util% / 100 × 0.40) × 100
+                    </div>
+                </div>
+                <div class="formula-box">
+                    <div class="formula-title">Waste Calculation</div>
+                    <div class="formula-code">
+                        waste% = 100 - CER%<br>
+                        wasted_cost = allocated_cost × (waste% / 100)
+                    </div>
+                </div>
+
+                <h3 style="margin-top: 1.5rem; margin-bottom: 1rem;">Optimization Formulas</h3>
+                <div class="formula-box">
+                    <div class="formula-title">Rightsizing</div>
+                    <div class="formula-code">
+                        p95_cpu = cpu_util × 1.5 / 100<br>
+                        p95_ram = ram_util × 1.5 / 100<br>
+                        new_cpu = max(0.25, p95_cpu × current_cpu × 1.20)<br>
+                        new_ram = max(0.5, p95_ram × current_ram × 1.20)<br>
+                        (Then snap to valid Fargate task sizes)
+                    </div>
+                </div>
+                <div class="formula-box">
+                    <div class="formula-title">Decision Rules</div>
+                    <div class="formula-code">
+                        if cpu_util < 5%: stop<br>
+                        if CER < 22.75%: rightsize_now<br>
+                        if CER < 39%: reduce<br>
+                        if CER < 52%: monitor<br>
+                        else: maintain
+                    </div>
+                </div>
+                <div class="formula-box">
+                    <div class="formula-title">Grading System</div>
+                    <div class="formula-code">
+                        CER ≥ 61.75%: A (green)<br>
+                        CER ≥ 52.00%: B (green)<br>
+                        CER ≥ 39.00%: C (amber)<br>
+                        CER ≥ 22.75%: D (red)<br>
+                        CER < 22.75%: F (red)
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== PRICING CONSTANTS ==========
+        const PRICING = {
+            vCPU_per_hour: 0.04656,
+            RAM_GB_per_hour: 0.005110,
+            storage_GB_mo: 0.096,
+            egress_per_GB: 0.09,
+            HOURS_PER_MONTH: 730,
+            INR_PER_USD: 84,
+            reserved_1yr_discount: 0.38,
+            reserved_3yr_discount: 0.57,
+            egress_inter_az: 0.01,
+            s3_storage: 0.023,
+        };
+
+        // ========== HELPER FUNCTIONS ==========
+        function monthlyCost(cpu_cores, ram_gb, replicas) {
+            const hourly = (cpu_cores * PRICING.vCPU_per_hour) + (ram_gb * PRICING.RAM_GB_per_hour);
+            return hourly * replicas * PRICING.HOURS_PER_MONTH;
+        }
+
+        function toINR(usd) {
+            return usd * PRICING.INR_PER_USD;
+        }
+
+        function formatINR(amount) {
+            return '₹' + Math.round(amount).toLocaleString('en-IN');
+        }
+
+        // ========== FORMULAS ==========
+        function cer(cpu_util_pct, ram_util_pct) {
+            return (cpu_util_pct / 100 * 0.60 + ram_util_pct / 100 * 0.40) * 100;
+        }
+
+        function rightsize(current_cpu, current_ram, cpu_util_pct, ram_util_pct) {
+            const p95_cpu = cpu_util_pct * 1.5 / 100;
+            const p95_ram = ram_util_pct * 1.5 / 100;
+
+            const new_cpu = Math.max(0.25, +(p95_cpu * current_cpu * 1.20).toFixed(2));
+            const new_ram = Math.max(0.5, +(p95_ram * current_ram * 1.20).toFixed(2));
+
+            const cpuOptions = [0.25, 0.5, 1, 2, 4];
+            const ramOptions = [0.5, 1, 2, 3, 4, 5, 6, 7, 8, 16, 32];
+
+            const snapped_cpu = cpuOptions.find(v => v >= new_cpu) || 4;
+            const snapped_ram = ramOptions.find(v => v >= new_ram) || 32;
+
+            return { new_cpu: snapped_cpu, new_ram: snapped_ram };
+        }
+
+        function getAction(cer_pct, cpu_util_pct) {
+            if (cpu_util_pct < 5) return 'stop';
+            if (cer_pct < 22.75) return 'rightsize_now';
+            if (cer_pct < 39) return 'reduce';
+            if (cer_pct < 52) return 'monitor';
+            return 'maintain';
+        }
+
+        function grade(cer_pct) {
+            if (cer_pct >= 61.75) return { grade: 'A', color: 'green' };
+            if (cer_pct >= 52.00) return { grade: 'B', color: 'green' };
+            if (cer_pct >= 39.00) return { grade: 'C', color: 'amber' };
+            if (cer_pct >= 22.75) return { grade: 'D', color: 'red' };
+            return { grade: 'F', color: 'red' };
+        }
+
+        function getUtilColor(util_pct) {
+            if (util_pct > 70) return 'good';
+            if (util_pct >= 30) return 'ok';
+            return 'waste';
+        }
+
+        // ========== CONTAINER DATA ==========
+        const CONTAINERS = [
+            { name: 'ml-inference',  cpu: 4,   ram: 8,   replicas: 2, cpuUtil: 81, ramUtil: 78 },
+            { name: 'api-gateway',   cpu: 1,   ram: 2,   replicas: 3, cpuUtil: 68, ramUtil: 71 },
+            { name: 'frontend',      cpu: 1,   ram: 2,   replicas: 3, cpuUtil: 33, ramUtil: 54 },
+            { name: 'data-pipeline', cpu: 2,   ram: 4,   replicas: 2, cpuUtil: 7,  ramUtil: 46 },
+            { name: 'cache-proxy',   cpu: 0.5, ram: 1,   replicas: 2, cpuUtil: 19, ramUtil: 62 },
+            { name: 'auth-service',  cpu: 0.5, ram: 1,   replicas: 2, cpuUtil: 14, ramUtil: 32 },
+            { name: 'worker',        cpu: 2,   ram: 4,   replicas: 2, cpuUtil: 11, ramUtil: 28 },
+            { name: 'notification',  cpu: 0.5, ram: 0.5, replicas: 2, cpuUtil: 4,  ramUtil: 22 },
+        ];
+
+        const CONTAINER_META = {
+            'ml-inference':  { env: 'prod',    team: 'ml',      tagCoverage: 100, exposedPorts: [],    environment: 'private' },
+            'api-gateway':   { env: 'prod',    team: 'backend',  tagCoverage: 100, exposedPorts: [443, 80], environment: 'public' },
+            'frontend':      { env: 'prod',    team: 'frontend', tagCoverage: 100, exposedPorts: [80],  environment: 'public' },
+            'data-pipeline': { env: 'staging', team: 'data',     tagCoverage: 0,   exposedPorts: [8080], environment: 'public' },
+            'cache-proxy':   { env: 'staging', team: 'backend',  tagCoverage: 0,   exposedPorts: [6379], environment: 'public' },
+            'auth-service':  { env: 'prod',    team: 'backend',  tagCoverage: 100, exposedPorts: [22],  environment: 'public' },
+            'worker':        { env: 'staging', team: 'data',     tagCoverage: 0,   exposedPorts: [],    environment: 'private' },
+            'notification':  { env: 'prod',    team: 'backend',  tagCoverage: 100, exposedPorts: [25],  environment: 'public' },
+        };
+
+        const PORT_RISKS = [
+            { container: 'auth-service',  port: 22,   protocol: 'SSH',   risk: 'CRITICAL', riskCost: 10000, fixCost: 840  },
+            { container: 'data-pipeline', port: 8080, protocol: 'HTTP',  risk: 'HIGH',     riskCost: 6300,  fixCost: 1680 },
+            { container: 'cache-proxy',   port: 6379, protocol: 'Redis', risk: 'HIGH',     riskCost: 8400,  fixCost: 840  },
+            { container: 'notification',  port: 25,   protocol: 'SMTP',  risk: 'MEDIUM',   riskCost: 4200,  fixCost: 420  },
+            { container: 'api-gateway',   port: 443,  protocol: 'HTTPS', risk: 'LOW',      riskCost: 0,     fixCost: 0    },
+            { container: 'frontend',      port: 80,   protocol: 'HTTP',  risk: 'LOW',      riskCost: 0,     fixCost: 0    },
+        ];
+
+        // ========== CALCULATIONS ==========
+        let containerData = [];
+
+        function calculateContainerData() {
+            containerData = CONTAINERS.map(c => {
+                const allocated_usd = monthlyCost(c.cpu, c.ram, c.replicas);
+                const allocated_inr = toINR(allocated_usd);
+                const cer_pct = cer(c.cpuUtil, c.ramUtil);
+                const waste_pct = 100 - cer_pct;
+                const wasted_inr = allocated_inr * (waste_pct / 100);
+                const utilized_inr = allocated_inr * (cer_pct / 100);
+                const gradeData = grade(cer_pct);
+                const action = getAction(cer_pct, c.cpuUtil);
+
+                // Calculate optimized values
+                let new_cpu = c.cpu;
+                let new_ram = c.ram;
+                let after_cost_inr = allocated_inr;
+
+                if (action === 'stop') {
+                    after_cost_inr = 0;
+                } else if (action === 'rightsize_now' || action === 'reduce') {
+                    const rightsized = rightsize(c.cpu, c.ram, c.cpuUtil, c.ramUtil);
+                    new_cpu = rightsized.new_cpu;
+                    new_ram = rightsized.new_ram;
+                    after_cost_inr = toINR(monthlyCost(new_cpu, new_ram, c.replicas));
+                }
+
+                // Apply reserved discount for prod containers
+                const meta = CONTAINER_META[c.name];
+                if (meta.env === 'prod') {
+                    after_cost_inr = after_cost_inr * (1 - PRICING.reserved_1yr_discount);
+                }
+
+                return {
+                    ...c,
+                    allocated_usd,
+                    allocated_inr,
+                    cer_pct,
+                    waste_pct,
+                    wasted_inr,
+                    utilized_inr,
+                    grade: gradeData.grade,
+                    gradeColor: gradeData.color,
+                    action,
+                    new_cpu,
+                    new_ram,
+                    after_cost_inr,
+                    savings_inr: allocated_inr - after_cost_inr,
+                    ...meta
+                };
+            });
+        }
+
+        // ========== TAB SWITCHING ==========
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+
+            // Show selected tab
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // ========== FLEET TABLE ==========
+        function renderFleetTable() {
+            const tbody = document.getElementById('fleet-tbody');
+            const filter = document.getElementById('env-filter').value;
+
+            let data = containerData;
+            if (filter !== 'all') {
+                data = data.filter(c => c.env === filter);
+            }
+
+            tbody.innerHTML = data.map(c => `
+                <tr>
+                    <td><strong>${c.name}</strong></td>
+                    <td class="mono">${c.cpu}</td>
+                    <td>
+                        <div class="mono">${c.cpuUtil}%</div>
+                        <div class="util-bar">
+                            <div class="util-fill ${getUtilColor(c.cpuUtil)}" style="width: ${c.cpuUtil}%"></div>
+                        </div>
+                    </td>
+                    <td class="mono">${c.ram} GB</td>
+                    <td>
+                        <div class="mono">${c.ramUtil}%</div>
+                        <div class="util-bar">
+                            <div class="util-fill ${getUtilColor(c.ramUtil)}" style="width: ${c.ramUtil}%"></div>
+                        </div>
+                    </td>
+                    <td class="mono">${c.replicas}</td>
+                    <td class="mono">${c.cer_pct.toFixed(1)}%</td>
+                    <td class="mono">${c.waste_pct.toFixed(1)}%</td>
+                    <td class="mono">${formatINR(c.allocated_inr)}</td>
+                    <td><span class="badge badge-${c.grade}">${c.grade}</span></td>
+                    <td><span class="badge badge-${c.action}">${c.action.replace('_', ' ')}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        function filterContainers() {
+            renderFleetTable();
+        }
+
+        let sortColumn = null;
+        let sortDirection = 'asc';
+
+        function sortTable(column) {
+            if (sortColumn === column) {
+                sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortColumn = column;
+                sortDirection = 'asc';
+            }
+
+            containerData.sort((a, b) => {
+                let aVal = a[column];
+                let bVal = b[column];
+
+                if (typeof aVal === 'string') {
+                    aVal = aVal.toLowerCase();
+                    bVal = bVal.toLowerCase();
+                }
+
+                if (sortDirection === 'asc') {
+                    return aVal > bVal ? 1 : -1;
+                } else {
+                    return aVal < bVal ? 1 : -1;
+                }
+            });
+
+            renderFleetTable();
+        }
+
+        // ========== OPTIMIZATION TABLE ==========
+        function renderOptimizationTable() {
+            const tbody = document.getElementById('optimization-tbody');
+            const data = containerData.filter(c => c.action !== 'maintain');
+
+            tbody.innerHTML = data.map(c => `
+                <tr>
+                    <td><strong>${c.name}</strong></td>
+                    <td class="mono">${c.cpu} vCPU</td>
+                    <td class="mono">${c.new_cpu} vCPU</td>
+                    <td class="mono">${c.ram} GB</td>
+                    <td class="mono">${c.new_ram} GB</td>
+                    <td class="mono">${formatINR(c.allocated_inr)}</td>
+                    <td class="mono">${formatINR(c.after_cost_inr)}</td>
+                    <td class="mono" style="color: var(--color-success)">${formatINR(c.savings_inr)}</td>
+                    <td><span class="badge badge-${c.action}">${c.action.replace('_', ' ')}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        // ========== SECURITY TABLE ==========
+        function renderSecurityTable() {
+            const tbody = document.getElementById('security-tbody');
+
+            tbody.innerHTML = PORT_RISKS.map(r => `
+                <tr>
+                    <td><strong>${r.container}</strong></td>
+                    <td class="mono">${r.port}</td>
+                    <td>${r.protocol}</td>
+                    <td><span class="badge badge-${r.risk}">${r.risk}</span></td>
+                    <td class="mono">${formatINR(r.riskCost)}</td>
+                    <td class="mono">${formatINR(r.fixCost)}</td>
+                    <td>${r.risk === 'CRITICAL' ? 'Close SSH, use SSM' : r.risk === 'HIGH' ? 'Use VPN/private subnet' : 'Monitor'}</td>
+                </tr>
+            `).join('');
+        }
+
+        // ========== TAG COVERAGE TABLE ==========
+        function renderTagCoverageTable() {
+            const tbody = document.getElementById('tag-coverage-tbody');
+
+            tbody.innerHTML = containerData.map(c => `
+                <tr style="${c.tagCoverage === 0 ? 'background: rgba(226, 75, 74, 0.1);' : ''}">
+                    <td><strong>${c.name}</strong></td>
+                    <td class="mono">${c.tagCoverage}%</td>
+                    <td>${c.env}</td>
+                    <td>${c.team}</td>
+                    <td class="mono">${formatINR(c.allocated_inr)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // ========== BENCHMARK TABLE ==========
+        function renderBenchmarkTable() {
+            const tbody = document.getElementById('benchmark-tbody');
+
+            const totalAllocated = containerData.reduce((sum, c) => sum + c.allocated_inr, 0);
+            const totalWasted = containerData.reduce((sum, c) => sum + c.wasted_inr, 0);
+            const totalUtilized = containerData.reduce((sum, c) => sum + c.utilized_inr, 0);
+            const fleetCER = (totalUtilized / totalAllocated * 100);
+            const fleetWaste = 100 - fleetCER;
+
+            // Cost per request
+            const req_per_day = 3000000;
+            const req_per_month = req_per_day * 30;
+            const egress_kb_per_req = 60;
+            const storage_gb = 500;
+            const total_usd = totalAllocated / PRICING.INR_PER_USD;
+            const egress_cost = req_per_month * (egress_kb_per_req / 1024 / 1024) * PRICING.egress_per_GB;
+            const storage_cost = storage_gb * PRICING.storage_GB_mo;
+            const ops_overhead = total_usd * 0.05;
+            const total_with_ops = total_usd + egress_cost + storage_cost + ops_overhead;
+            const cpr_usd = total_with_ops / req_per_month;
+            const cpr_inr = cpr_usd * PRICING.INR_PER_USD;
+
+            // Cost per MAU
+            const mau = 80000;
+            const costPerMAU = totalAllocated / mau;
+
+            // Staging/Prod ratio
+            const prodCost = containerData.filter(c => c.env === 'prod').reduce((sum, c) => sum + c.allocated_inr, 0);
+            const stagingCost = containerData.filter(c => c.env === 'staging').reduce((sum, c) => sum + c.allocated_inr, 0);
+            const stagingProdRatio = (stagingCost / prodCost * 100);
+
+            const benchmarks = [
+                { kpi: 'Cost Efficiency Ratio', value: fleetCER.toFixed(1) + '%', formula: '(cpu_util×0.60 + ram_util×0.40)×100', target: '>65%', source: 'FinOps Foundation', status: fleetCER >= 65 },
+                { kpi: 'Waste %', value: fleetWaste.toFixed(1) + '%', formula: '100 − CER', target: '<25%', source: 'Google SRE', status: fleetWaste < 25 },
+                { kpi: 'Cost per Request', value: '₹' + cpr_inr.toFixed(4), formula: 'total_mo ÷ req_month × 84', target: '<₹0.01', source: 'SaaS industry median', status: cpr_inr < 0.01 },
+                { kpi: 'Cost per MAU', value: '₹' + costPerMAU.toFixed(2), formula: 'total_mo ÷ MAU × 84', target: '<₹20', source: 'Sequoia India', status: costPerMAU < 20 },
+                { kpi: 'Reserved Coverage', value: '61%', formula: 'reserved_hrs ÷ total_hrs × 100', target: '>60%', source: 'AWS Well-Architected', status: true },
+                { kpi: 'Tag Coverage', value: '62%', formula: 'tagged ÷ total × 100', target: '>95%', source: 'AWS Cost Explorer', status: false },
+                { kpi: 'Staging/Prod Ratio', value: stagingProdRatio.toFixed(0) + '%', formula: 'staging_cost ÷ prod_cost × 100', target: '<15%', source: 'FinOps Foundation', status: stagingProdRatio < 15 },
+                { kpi: 'Security Risk Premium', value: '₹58,800/mo', formula: 'exposed_ports × brute_force × cost', target: '<5% compute', source: 'CIS Benchmarks', status: false },
+            ];
+
+            tbody.innerHTML = benchmarks.map(b => `
+                <tr>
+                    <td><strong>${b.kpi}</strong></td>
+                    <td class="mono">${b.value}</td>
+                    <td class="mono" style="font-size: 0.85rem;">${b.formula}</td>
+                    <td class="mono">${b.target}</td>
+                    <td>${b.source}</td>
+                    <td><span class="badge ${b.status ? 'badge-success' : 'badge-danger'}">${b.status ? '✅ PASS' : '❌ FAIL'}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        // ========== CHARTS ==========
+        let charts = {};
+
+        function createCERChart() {
+            const ctx = document.getElementById('cerChart').getContext('2d');
+            const data = containerData.map(c => ({ name: c.name, cer: c.cer_pct }));
+            data.sort((a, b) => a.cer - b.cer);
+
+            charts.cer = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.name),
+                    datasets: [{
+                        label: 'CER %',
+                        data: data.map(d => d.cer),
+                        backgroundColor: data.map(d => {
+                            if (d.cer >= 65) return '#1D9E75';
+                            if (d.cer >= 40) return '#EF9F27';
+                            return '#E24B4A';
+                        }),
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `CER: ${context.parsed.x.toFixed(1)}%`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: { color: '#2D333A' },
+                            ticks: { color: '#9AA0A6' }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: '#9AA0A6' }
+                        }
+                    }
+                }
+            });
+
+            ctx.canvas.style.height = '400px';
+        }
+
+        function createWasteChart() {
+            const ctx = document.getElementById('wasteChart').getContext('2d');
+            const data = containerData.map(c => ({ name: c.name, waste: c.wasted_inr }));
+            data.sort((a, b) => b.waste - a.waste);
+
+            charts.waste = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.name),
+                    datasets: [{
+                        label: 'Wasted ₹',
+                        data: data.map(d => d.waste),
+                        backgroundColor: '#E24B4A',
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `Wasted: ${formatINR(context.parsed.x)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            grid: { color: '#2D333A' },
+                            ticks: {
+                                color: '#9AA0A6',
+                                callback: (value) => formatINR(value)
+                            }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: '#9AA0A6' }
+                        }
+                    }
+                }
+            });
+
+            ctx.canvas.style.height = '400px';
+        }
+
+        function createTrendChart() {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+
+            // Generate 12 months of data showing improvement from 24% to 43.2%
+            const months = ['May 25', 'Jun 25', 'Jul 25', 'Aug 25', 'Sep 25', 'Oct 25',
+                           'Nov 25', 'Dec 25', 'Jan 26', 'Feb 26', 'Mar 26', 'Apr 26'];
+            const efficiency = [24, 27, 29, 32, 34, 36, 38, 39, 40, 41, 42, 43.2];
+            const waste = efficiency.map(e => 100 - e);
+
+            charts.trend = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: [
+                        {
+                            label: 'Efficiency %',
+                            data: efficiency,
+                            borderColor: '#1D9E75',
+                            backgroundColor: 'rgba(29, 158, 117, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Waste %',
+                            data: waste,
+                            borderColor: '#E24B4A',
+                            backgroundColor: 'rgba(226, 75, 74, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#9AA0A6' }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `${context.dataset.label}: ${context.parsed.y.toFixed(1)}%`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#2D333A' },
+                            ticks: { color: '#9AA0A6' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: { color: '#2D333A' },
+                            ticks: {
+                                color: '#9AA0A6',
+                                callback: (value) => value + '%'
+                            }
+                        }
+                    }
+                }
+            });
+
+            ctx.canvas.style.height = '300px';
+        }
+
+        function createCostPerServiceChart() {
+            const ctx = document.getElementById('costPerServiceChart').getContext('2d');
+
+            const prodData = containerData.map(c => c.env === 'prod' ? c.allocated_inr : 0);
+            const stagingData = containerData.map(c => c.env === 'staging' ? c.allocated_inr : 0);
+
+            charts.costPerService = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: containerData.map(c => c.name),
+                    datasets: [
+                        {
+                            label: 'Production',
+                            data: prodData,
+                            backgroundColor: '#1D9E75',
+                        },
+                        {
+                            label: 'Staging',
+                            data: stagingData,
+                            backgroundColor: '#EF9F27',
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#9AA0A6' }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `${context.dataset.label}: ${formatINR(context.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            grid: { display: false },
+                            ticks: { color: '#9AA0A6', maxRotation: 45, minRotation: 45 }
+                        },
+                        y: {
+                            stacked: true,
+                            grid: { color: '#2D333A' },
+                            ticks: {
+                                color: '#9AA0A6',
+                                callback: (value) => formatINR(value)
+                            }
+                        }
+                    }
+                }
+            });
+
+            ctx.canvas.style.height = '350px';
+        }
+
+        function createCostPerReqChart() {
+            const ctx = document.getElementById('costPerReqChart').getContext('2d');
+
+            const total_usd = containerData.reduce((sum, c) => sum + c.allocated_usd, 0);
+            const compute = total_usd;
+            const egress = 3000000 * 30 * (60 / 1024 / 1024) * PRICING.egress_per_GB;
+            const storage = 500 * PRICING.storage_GB_mo;
+            const ops = total_usd * 0.05;
+
+            charts.costPerReq = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Compute', 'Egress', 'Storage', 'Ops'],
+                    datasets: [{
+                        data: [compute, egress, storage, ops],
+                        backgroundColor: ['#378ADD', '#7F77DD', '#EF9F27', '#6B7280'],
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '60%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: '#9AA0A6' }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => {
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = (context.parsed / total * 100).toFixed(1);
+                                    return `${context.label}: $${context.parsed.toFixed(2)} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            ctx.canvas.style.height = '350px';
+        }
+
+        function createWaterfallChart() {
+            const ctx = document.getElementById('waterfallChart').getContext('2d');
+
+            const currentTotal = containerData.reduce((sum, c) => sum + c.allocated_inr, 0);
+            const afterTotal = containerData.reduce((sum, c) => sum + c.after_cost_inr, 0);
+            const totalSavings = currentTotal - afterTotal;
+
+            // Calculate individual savings components
+            const stopSavings = containerData.filter(c => c.action === 'stop').reduce((sum, c) => sum + c.savings_inr, 0);
+            const rightsizeSavings = containerData.filter(c => c.action === 'rightsize_now' || c.action === 'reduce').reduce((sum, c) => sum + c.savings_inr, 0);
+            const reservedSavings = totalSavings - stopSavings - rightsizeSavings;
+
+            charts.waterfall = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Current', 'Stop Idle', 'Rightsize', 'Reserved', 'Optimized'],
+                    datasets: [{
+                        label: 'Cost',
+                        data: [
+                            currentTotal,
+                            currentTotal - stopSavings,
+                            currentTotal - stopSavings - rightsizeSavings,
+                            currentTotal - stopSavings - rightsizeSavings - reservedSavings,
+                            afterTotal
+                        ],
+                        backgroundColor: ['#6B7280', '#E24B4A', '#EF9F27', '#378ADD', '#1D9E75'],
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `Cost: ${formatINR(context.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#9AA0A6' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#2D333A' },
+                            ticks: {
+                                color: '#9AA0A6',
+                                callback: (value) => formatINR(value)
+                            }
+                        }
+                    }
+                }
+            });
+
+            ctx.canvas.style.height = '400px';
+        }
+
+        // ========== INITIALIZATION ==========
+        function init() {
+            calculateContainerData();
+
+            // Update KPIs
+            const totalAllocated = containerData.reduce((sum, c) => sum + c.allocated_inr, 0);
+            const totalAfter = containerData.reduce((sum, c) => sum + c.after_cost_inr, 0);
+            const totalSavings = totalAllocated - totalAfter;
+            const totalUtilized = containerData.reduce((sum, c) => sum + c.utilized_inr, 0);
+            const totalWasted = containerData.reduce((sum, c) => sum + c.wasted_inr, 0);
+            const fleetCER = (totalUtilized / totalAllocated * 100);
+
+            document.getElementById('fleet-cer').textContent = fleetCER.toFixed(1) + '%';
+            document.getElementById('fleet-waste').textContent = (100 - fleetCER).toFixed(1) + '%';
+            document.getElementById('waste-amount').textContent = formatINR(totalWasted) + ' wasted';
+            document.getElementById('total-spend').textContent = formatINR(totalAllocated);
+            document.getElementById('savings-identified').textContent = formatINR(totalSavings);
+            document.getElementById('before-total').textContent = formatINR(totalAllocated);
+            document.getElementById('after-total').textContent = formatINR(totalAfter);
+
+            // Render tables
+            renderFleetTable();
+            renderOptimizationTable();
+            renderSecurityTable();
+            renderTagCoverageTable();
+            renderBenchmarkTable();
+
+            // Create charts
+            createCERChart();
+            createWasteChart();
+            createTrendChart();
+            createCostPerServiceChart();
+            createCostPerReqChart();
+            createWaterfallChart();
+        }
+
+        // Run on page load
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
